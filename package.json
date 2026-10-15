@@ -1,0 +1,13 @@
+{
+  "name": "home-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HoME: Hostel Asset and Maintenance Management System (IIT Tirupati)",
+  "scripts": {
+    "start": "npm --prefix backend start",
+    "dev": "npm --prefix backend run dev",
+    "test": "npm --prefix backend test",
+    "bootstrap:admin": "npm --prefix backend run bootstrap:admin"
+  }
+}

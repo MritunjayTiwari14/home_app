@@ -1,0 +1,38 @@
+{
+  "name": "home-management-backend",
+  "version": "1.0.0",
+  "description": "Backend REST API for HoME (Hostel asset and Maintenance Management System) at IIT Tirupati",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/**/*.test.js",
+    "bootstrap:admin": "node scripts/bootstrap-admin.js"
+  },
+  "keywords": [
+    "hostel-management",
+    "maintenance",
+    "inventory",
+    "iit-tirupati",
+    "express",
+    "mongodb",
+    "firebase-auth",
+    "cloudinary"
+  ],
+  "author": "IIT Tirupati Coding Club",
+  "license": "ISC",
+  "dependencies": {
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "firebase-admin": "^14.5.0",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.11.4",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.1"
+  }
+}
