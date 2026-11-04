@@ -101,11 +101,62 @@ export function getFirebaseAuth() {
 }
 
 /**
+ * Developer mock tokens ("admin-token", "dev:<uid>", ...) bypass Firebase entirely.
+ * They are allowed ONLY when explicitly opted in with ALLOW_DEV_TOKENS=true (or under
+ * the automated test runner), and NEVER when NODE_ENV=production. Previously they
+ * were enabled whenever NODE_ENV was unset, so a server deployed without NODE_ENV
+ * granted admin access to anyone sending "Bearer admin".
+ */
+export function devTokensAllowed() {
+  const env = (process.env.NODE_ENV || '').toLowerCase();
+  if (env === 'production') return false;
+  if (env === 'test') return true;
+  return String(process.env.ALLOW_DEV_TOKENS || '').toLowerCase() === 'true';
+}
+
+/**
  * Verify a Firebase ID token
  * @param {string} token 
  * @returns {Promise<import('firebase-admin/auth').DecodedIdToken>}
  */
 export async function verifyToken(token) {
+  // Injected test double takes precedence over everything else
+  if (authOverride?.verifyIdToken) {
+    return await authOverride.verifyIdToken(token);
+  }
+
+  if (devTokensAllowed() && typeof token === 'string') {
+    const cleanToken = token.trim();
+    const lowerToken = cleanToken.toLowerCase();
+
+    if (
+      lowerToken === 'admin-token' ||
+      lowerToken === 'admin' ||
+      lowerToken === 'admin-uid' ||
+      lowerToken === '111'
+    ) {
+      return { uid: process.env.INITIAL_ADMIN_UID || '111', email: 'admin@iittp.ac.in' };
+    }
+    if (
+      lowerToken === 'warden-token' ||
+      lowerToken === 'warden' ||
+      lowerToken === 'warden-uid'
+    ) {
+      return { uid: 'warden-uid', email: 'warden@iittp.ac.in' };
+    }
+    if (
+      lowerToken === 'security-token' ||
+      lowerToken === 'security' ||
+      lowerToken === 'security-uid'
+    ) {
+      return { uid: 'security-uid', email: 'security@iittp.ac.in' };
+    }
+    if (cleanToken.startsWith('dev:') || cleanToken.startsWith('dev-')) {
+      const uid = cleanToken.replace(/^(dev:|dev-)/, '');
+      return { uid, email: `${uid}@dev.local` };
+    }
+  }
+
   const auth = getFirebaseAuth();
   return await auth.verifyIdToken(token);
 }
@@ -116,6 +167,26 @@ export async function verifyToken(token) {
  * @returns {Promise<import('firebase-admin/auth').UserRecord>}
  */
 export async function getFirebaseUser(uid) {
+  if (authOverride?.getUser) {
+    return await authOverride.getUser(uid);
+  }
+
+  if (devTokensAllowed() && typeof uid === 'string') {
+    const cleanUid = uid.trim().toLowerCase();
+    if (
+      cleanUid === 'admin-uid' ||
+      cleanUid === 'warden-uid' ||
+      cleanUid === 'security-uid' ||
+      cleanUid === '111' ||
+      cleanUid === 'admin' ||
+      cleanUid === 'warden' ||
+      cleanUid === 'security' ||
+      cleanUid.startsWith('dev')
+    ) {
+      return { uid, email: `${uid}@dev.local`, displayName: `Dev ${uid}` };
+    }
+  }
+
   const auth = getFirebaseAuth();
   return await auth.getUser(uid);
 }
