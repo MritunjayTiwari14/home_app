@@ -55,12 +55,14 @@ export async function uploadToCloudinary(buffer, options = {}) {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        folder: options.folder || process.env.CLOUDINARY_FOLDER || 'home-management',
-        public_id: options.publicId,
+        // publicId already contains the full folder path; setting `folder` too
+        // made Cloudinary store files under "home-management/home-management/...".
+        ...(options.publicId
+          ? { public_id: options.publicId }
+          : { folder: options.folder || process.env.CLOUDINARY_FOLDER || 'home-management' }),
         type: options.type || 'authenticated', // Secure/authenticated storage
         resource_type: 'image',
         overwrite: false,
-        ...options,
       },
       (error, result) => {
         if (error) {
@@ -115,6 +117,7 @@ export async function streamCloudinaryImage(publicId, options = {}, res) {
   return new Promise((resolve, reject) => {
     https.get(signedUrl, (streamRes) => {
       if (streamRes.statusCode >= 400) {
+        streamRes.resume(); // free the socket
         return reject(new Error(`Failed to retrieve image from Cloudinary (Status: ${streamRes.statusCode})`));
       }
 

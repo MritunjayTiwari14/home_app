@@ -2,9 +2,11 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 
-// Load environment variables early
+// Load environment variables early (both cwd and backend/.env for versatility)
 dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env') });
 
 // Import Routes
 import hostelsRouter from './routes/hostels.js';
