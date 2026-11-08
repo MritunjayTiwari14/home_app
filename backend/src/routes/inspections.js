@@ -6,7 +6,7 @@ import Asset from '../models/Asset.js';
 import MaintenanceRequest from '../models/MaintenanceRequest.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requireRole, userHasHostelAccess } from '../middleware/authorize.js';
-import { uploadPhotos } from '../middleware/upload.js';
+import { uploadPhotos, uploadSignatures } from '../middleware/upload.js';
 import {
   assertValidObjectId,
   parsePagination,
@@ -34,7 +34,15 @@ router.post(
   requireRole('HOSTEL_ADMIN', 'WARDEN', 'SECURITY'),
   async (req, res, next) => {
     try {
-      const { hostelId, roomId, inspectionType = 'CHECK_OUT', checklist } = req.body;
+      const {
+        hostelId,
+        roomId,
+        inspectionType = 'CHECK_OUT',
+        checklist,
+        studentSignature,
+        securitySignature,
+        inspectionSignature,
+      } = req.body;
 
       if (!hostelId) {
         throw new AppError('Hostel ID is required.', 400);
@@ -85,6 +93,9 @@ router.post(
               checklist: validatedChecklist,
               result,
               photos: [],
+              studentSignature: studentSignature ? String(studentSignature).trim() : null,
+              securitySignature: securitySignature ? String(securitySignature).trim() : null,
+              inspectionSignature: inspectionSignature ? String(inspectionSignature).trim() : null,
               inspectedAt: new Date(),
             },
           ],
@@ -392,5 +403,81 @@ router.get('/:inspectionId/photos/:photoId', async (req, res, next) => {
     next(err);
   }
 });
+
+/**
+ * POST /api/inspections/:inspectionId/signatures
+ * Upload signature image(s) for an inspection
+ */
+router.post(
+  '/:inspectionId/signatures',
+  (req, res, next) => {
+    uploadSignatures(req, res, (err) => {
+      if (err) return next(err);
+      next();
+    });
+  },
+  async (req, res, next) => {
+    try {
+      const { inspectionId } = req.params;
+      assertValidObjectId(inspectionId, 'Inspection ID');
+
+      const inspection = await Inspection.findById(inspectionId);
+      if (!inspection) {
+        throw new AppError('Inspection not found.', 404);
+      }
+
+      if (!userHasHostelAccess(req.user, inspection.hostelId)) {
+        throw new AppError('Access denied. You do not have permission for this hostel.', 403);
+      }
+
+      const files = req.files || {};
+      const body = req.body || {};
+
+      // Handle student signature (file or base64 / URL string)
+      if (files.studentSignature && files.studentSignature[0]) {
+        const file = files.studentSignature[0];
+        const publicId = `${process.env.CLOUDINARY_FOLDER || 'home-management'}/inspections/${inspection._id}/signatures/student_${crypto.randomUUID()}`;
+        const result = await uploadToCloudinary(file.buffer, { publicId, type: 'authenticated' });
+        inspection.studentSignature = result.secure_url || publicId;
+      } else if (body.studentSignature) {
+        inspection.studentSignature = String(body.studentSignature).trim();
+      }
+
+      // Handle security signature (file or base64 / URL string)
+      if (files.securitySignature && files.securitySignature[0]) {
+        const file = files.securitySignature[0];
+        const publicId = `${process.env.CLOUDINARY_FOLDER || 'home-management'}/inspections/${inspection._id}/signatures/security_${crypto.randomUUID()}`;
+        const result = await uploadToCloudinary(file.buffer, { publicId, type: 'authenticated' });
+        inspection.securitySignature = result.secure_url || publicId;
+      } else if (body.securitySignature) {
+        inspection.securitySignature = String(body.securitySignature).trim();
+      }
+
+      // Handle generic inspectionSignature or signature field
+      const genericFile = (files.signature && files.signature[0]) || (files.inspectionSignature && files.inspectionSignature[0]);
+      if (genericFile) {
+        const publicId = `${process.env.CLOUDINARY_FOLDER || 'home-management'}/inspections/${inspection._id}/signatures/inspection_${crypto.randomUUID()}`;
+        const result = await uploadToCloudinary(genericFile.buffer, { publicId, type: 'authenticated' });
+        inspection.inspectionSignature = result.secure_url || publicId;
+      } else if (body.inspectionSignature || body.signature) {
+        inspection.inspectionSignature = String(body.inspectionSignature || body.signature).trim();
+      }
+
+      await inspection.save();
+
+      res.status(200).json({
+        success: true,
+        data: {
+          inspectionId: inspection._id,
+          studentSignature: inspection.studentSignature,
+          securitySignature: inspection.securitySignature,
+          inspectionSignature: inspection.inspectionSignature,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

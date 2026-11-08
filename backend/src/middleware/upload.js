@@ -28,7 +28,7 @@ function fileFilter(req, file, cb) {
   }
 }
 
-// Multer upload instance
+// Multer upload instance for inspection photos
 export const uploadPhotos = multer({
   storage: storage,
   limits: {
@@ -37,3 +37,18 @@ export const uploadPhotos = multer({
   },
   fileFilter: fileFilter,
 }).array('photos', MAX_PHOTOS_PER_REQUEST);
+
+// Multer upload instance for signatures
+export const uploadSignatures = multer({
+  storage: storage,
+  limits: {
+    fileSize: 3 * 1024 * 1024, // 3MB limit for signature images
+    files: 2,
+  },
+  fileFilter: fileFilter,
+}).fields([
+  { name: 'studentSignature', maxCount: 1 },
+  { name: 'securitySignature', maxCount: 1 },
+  { name: 'inspectionSignature', maxCount: 1 },
+  { name: 'signature', maxCount: 1 },
+]);

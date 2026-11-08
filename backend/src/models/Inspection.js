@@ -30,9 +30,13 @@ const checklistItemSchema = new mongoose.Schema(
 const photoMetadataSchema = new mongoose.Schema(
   {
     photoId: {
+      // NOTE: intentionally NOT `unique: true`. A unique index on an array
+      // sub-field ("photos.photoId") indexes inspections with an empty
+      // `photos` array as null, so the 2nd inspection without photos failed
+      // with E11000 "photos.photoId 'null' already exists". photoId is a
+      // server-generated UUID, so collisions are not a practical concern.
       type: String,
       required: true,
-      unique: true,
     },
     inspectionId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -114,6 +118,21 @@ const inspectionSchema = new mongoose.Schema(
       type: [photoMetadataSchema],
       default: [],
     },
+    studentSignature: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    securitySignature: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    inspectionSignature: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     inspectedAt: {
       type: Date,
       default: Date.now,
@@ -127,6 +146,32 @@ const inspectionSchema = new mongoose.Schema(
 );
 
 inspectionSchema.index({ hostelId: 1, roomId: 1, inspectedAt: -1 });
+// Non-unique lookup index for GET /inspections/:id/photos/:photoId
+inspectionSchema.index({ 'photos.photoId': 1 });
 
 const Inspection = mongoose.model('Inspection', inspectionSchema);
+
+/**
+ * Drop the legacy unique index on photos.photoId if a previous schema version
+ * created it. Mongoose never drops indexes on its own, so without this the old
+ * unique index would keep rejecting inspections even after the schema fix.
+ */
+export async function dropLegacyPhotoIdIndex() {
+  try {
+    const indexes = await Inspection.collection.indexes();
+    const legacy = indexes.find(
+      (idx) => idx.key && idx.key['photos.photoId'] === 1 && idx.unique
+    );
+    if (legacy) {
+      await Inspection.collection.dropIndex(legacy.name);
+      console.log(`[MongoDB] Dropped legacy unique index '${legacy.name}' on inspections.`);
+      await Inspection.createIndexes();
+    }
+  } catch (err) {
+    // Collection may not exist yet (fresh DB) - nothing to drop.
+    if (err.codeName !== 'NamespaceNotFound') {
+      console.warn('[MongoDB] Could not verify legacy photoId index:', err.message);
+    }
+  }
+}
 export default Inspection;

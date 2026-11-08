@@ -1,10 +1,13 @@
 import dotenv from 'dotenv';
+import path from 'path';
 dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env') });
 
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/mongodb.js';
 import { initFirebase } from './config/firebase.js';
 import { initCloudinary } from './config/cloudinary.js';
+import { dropLegacyPhotoIdIndex } from './models/Inspection.js';
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 
@@ -20,6 +23,9 @@ async function startServer() {
 
     // Connect to MongoDB
     await connectDB();
+
+    // One-time migration: remove the old unique index that broke inspection submits
+    await dropLegacyPhotoIdIndex();
 
     const server = app.listen(PORT, () => {
       console.log(`[HoME Backend] Server running on http://localhost:${PORT}`);
