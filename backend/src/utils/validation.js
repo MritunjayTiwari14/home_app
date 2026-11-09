@@ -4,12 +4,27 @@ import mongoose from 'mongoose';
  * Custom application error class with HTTP status code
  */
 export class AppError extends Error {
-  constructor(message, statusCode = 400, details = null) {
+  constructor(message, statusCode = 400, details = null, code = null) {
     super(message);
     this.statusCode = statusCode;
+    // Without an explicit code the error handler used to report every AppError
+    // (400/403/404/409) as INTERNAL_SERVER_ERROR.
+    this.code = code || AppError.codeForStatus(statusCode);
     this.details = details;
     this.isOperational = true;
     Error.captureStackTrace(this, this.constructor);
+  }
+
+  static codeForStatus(statusCode) {
+    switch (statusCode) {
+      case 400: return 'BAD_REQUEST';
+      case 401: return 'UNAUTHORIZED';
+      case 403: return 'FORBIDDEN';
+      case 404: return 'NOT_FOUND';
+      case 409: return 'RESOURCE_CONFLICT';
+      case 413: return 'PAYLOAD_TOO_LARGE';
+      default: return statusCode >= 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR';
+    }
   }
 }
 

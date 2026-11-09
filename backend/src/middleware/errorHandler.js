@@ -12,7 +12,7 @@ export function errorHandler(err, req, res, next) {
 
   // Default error properties
   let statusCode = err.statusCode || 500;
-  let errorCode = err.code || 'INTERNAL_SERVER_ERROR';
+  let errorCode = (err.isOperational && typeof err.code === 'string') ? err.code : 'INTERNAL_SERVER_ERROR';
   let message = err.message || 'An unexpected internal server error occurred.';
   let details = err.details || null;
 
