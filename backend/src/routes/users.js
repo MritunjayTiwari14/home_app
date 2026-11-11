@@ -14,8 +14,30 @@ import {
 
 const router = express.Router();
 
-// All user management routes are restricted to HOSTEL_ADMIN
-router.use(authenticate, requireRole('HOSTEL_ADMIN'));
+// Apply authentication to all user routes
+router.use(authenticate);
+
+/**
+ * GET /api/users/me
+ * Retrieve the currently authenticated user's profile and assigned hostels.
+ * Accessible by any active authenticated role (HOSTEL_ADMIN, WARDEN, SECURITY).
+ */
+router.get('/me', async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id).populate('assignedHostelIds', 'name hostelId isActive');
+    res.json({
+      success: true,
+      data: {
+        user: user || req.user,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Administrative user management routes are restricted to HOSTEL_ADMIN
+router.use(requireRole('HOSTEL_ADMIN'));
 
 /**
  * GET /api/users

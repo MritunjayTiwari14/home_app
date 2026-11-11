@@ -38,6 +38,7 @@ describe('Authentication & Role Authorization Middleware Integration', () => {
   };
 
   let originalUserFindOne;
+  let originalUserFindById;
   let originalHostelFindById;
 
   before(() => {
@@ -58,8 +59,9 @@ describe('Authentication & Role Authorization Middleware Integration', () => {
       },
     });
 
-    // Mock User.findOne
+    // Mock User.findOne & User.findById
     originalUserFindOne = User.findOne;
+    originalUserFindById = User.findById;
     User.findOne = (query) => {
       let resolvedUser = null;
       if (query.firebaseUid === 'admin-uid') resolvedUser = mockAdminUser;
@@ -72,11 +74,21 @@ describe('Authentication & Role Authorization Middleware Integration', () => {
         then: (resolve) => resolve(resolvedUser),
       };
     };
+    User.findById = (id) => {
+      let resolvedUser = null;
+      if (String(id) === String(mockAdminUser._id)) resolvedUser = mockAdminUser;
+      else if (String(id) === String(mockWardenUser._id)) resolvedUser = mockWardenUser;
+      return {
+        populate: () => Promise.resolve(resolvedUser),
+        then: (resolve) => resolve(resolvedUser),
+      };
+    };
   });
 
   after(() => {
     setAuthOverride(null);
     User.findOne = originalUserFindOne;
+    User.findById = originalUserFindById;
   });
 
   describe('Authentication Enforcement', () => {
@@ -158,6 +170,17 @@ describe('Authentication & Role Authorization Middleware Integration', () => {
       assert.equal(res.status, 403);
       assert.equal(res.body.success, false);
       assert.equal(res.body.error.code, 'FORBIDDEN');
+    });
+
+    it('should allow non-admin (WARDEN) to access GET /api/users/me and retrieve profile', async () => {
+      const res = await request(app)
+        .get('/api/users/me')
+        .set('Authorization', 'Bearer warden-token');
+
+      assert.equal(res.status, 200);
+      assert.equal(res.body.success, true);
+      assert.equal(res.body.data.user.role, 'WARDEN');
+      assert.equal(res.body.data.user.firebaseUid, 'warden-uid');
     });
   });
 
