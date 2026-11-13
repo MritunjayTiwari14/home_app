@@ -140,6 +140,30 @@ describe('Inspection Flow & Maintenance Status Lifecycle Integration', () => {
       assert.equal(res.body.data.maintenanceRequestsCreated[0].status, 'PENDING');
       assert(res.body.data.maintenanceRequestsCreated[0].description.includes('DAMAGED'));
     });
+
+    it('should create an inspection preserving student and security signatures', async () => {
+      const payload = {
+        hostelId: hostelId.toString(),
+        roomId: roomId.toString(),
+        checklist: [
+          { assetId: assetFanId.toString(), observedCondition: 'GOOD' },
+          { assetId: assetLightId.toString(), observedCondition: 'GOOD' },
+        ],
+        studentSignature: 'https://res.cloudinary.com/demo/image/upload/signatures/student123.png',
+        securitySignature: 'https://res.cloudinary.com/demo/image/upload/signatures/security123.png',
+      };
+
+      const res = await request(app)
+        .post('/api/inspections')
+        .set('Authorization', 'Bearer admin-token')
+        .send(payload);
+
+      assert.equal(res.status, 201);
+      assert.equal(res.body.success, true);
+      assert.equal(res.body.data.inspection.result, 'PASS');
+      assert.equal(res.body.data.inspection.studentSignature, payload.studentSignature);
+      assert.equal(res.body.data.inspection.securitySignature, payload.securitySignature);
+    });
   });
 
   describe('Maintenance Request Status Updates and Validation', () => {
